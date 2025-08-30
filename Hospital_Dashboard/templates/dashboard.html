@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hospital Stock Dashboard</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar minimized">
+        <h1>Hospital Stock Dashboard</h1>
+    </nav>
+    <main class="container single-card">
+        <section class="actions center-actions">
+            <button id="show-stock-plots" class="action-btn" style="background:linear-gradient(90deg,#43a047 60%,#1976d2 100%);color:#fff;font-size:1rem;">Stock Plots</button>
+            <button id="show-predicted-plots" class="action-btn" style="background:linear-gradient(90deg,#ffb300 60%,#e53935 100%);color:#fff;font-size:1rem;">Predicted Stock Plots</button>
+                <button id="monitoring-btn" class="action-btn" style="background:linear-gradient(90deg,#e53935 60%,#ffb300 100%);font-size:1rem;">Monitoring Agent</button>
+            <button id="llm-agent-btn" class="action-btn" style="background:linear-gradient(90deg,#43a047 60%,#1976d2 100%);font-size:1rem;">Generate Supplier Email</button>
+            <button id="show-supplied-stock-plot" class="action-btn" style="background:linear-gradient(90deg,#1976d2 60%,#43a047 100%);color:#fff;font-size:1rem;">Supplied Stock Plot</button>
+    </section>
+        <div class="price-marquee" id="suppliedPriceMarquee" style="display:none;background:#e3f2fd;color:#1976d2;font-weight:bold;border-radius:6px;padding:0.7rem 1rem;margin:2rem 0 1rem 0;font-size:1.1rem;box-shadow:0 1px 4px rgba(25,118,210,0.08);">
+            <marquee behavior="scroll" direction="left" id="suppliedMarqueeText"></marquee>
+        </div>
+        <div class="price-marquee" id="hospitalPriceMarquee" style="display:none;background:#e3f2fd;color:#1976d2;font-weight:bold;border-radius:6px;padding:0.7rem 1rem;margin:2rem 0 1rem 0;font-size:1.1rem;box-shadow:0 1px 4px rgba(25,118,210,0.08);">
+            <marquee behavior="scroll" direction="left" id="hospitalMarqueeText"></marquee>
+        </div>
+        <section id="plot-section" class="compact-plot">
+            <!-- Plots will be rendered here -->
+        </section>
+    </main>
+    <footer class="minimized-footer">
+    <div id="footer-content" style="display:none;flex-direction:column;align-items:center;gap:1.2rem;padding:2rem 0;">
+            <div style="font-size:1.1rem;max-width:700px;text-align:center;color:#1976d2;font-weight:500;line-height:1.6;">
+                Swargate Multispeciality Hospital – Your trusted healthcare partner in the heart of Pune. Providing advanced medical care, emergency services, and compassionate treatment for every patient. Visit us at Swargate, Pune for 24/7 healthcare solutions.
+            </div>
+            <div id="map" style="width:350px;height:220px;border-radius:12px;box-shadow:0 2px 8px rgba(25,118,210,0.08);"></div>
+            <a id="directions-link" href="#" target="_blank" style="margin-top:0.7rem;font-size:1.08rem;color:#e53935;font-weight:600;text-decoration:underline;">Get Directions to Swargate Hospital</a>
+            <div style="margin-top:1.2rem;display:flex;align-items:center;gap:2rem;">
+                <p>&copy; 2025 Hospital Dashboard.</p>
+            </div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0.7rem 0;background:linear-gradient(90deg,#e3f2fd 60%,#fff 100%);box-shadow:0 2px 8px rgba(25,118,210,0.08);border-top:2px solid #90caf9;">
+            <div style="font-size:0.98rem;color:#1976d2;font-weight:500;text-align:center;max-width:600px;margin-bottom:0.3rem;line-height:1.4;">
+                Swargate Multispeciality Hospital – Your trusted healthcare partner in the heart of Pune. Providing advanced medical care, emergency services, and compassionate treatment for every patient. Visit us at Swargate, Pune for 24/7 healthcare solutions
+            </div>
+            <a href="https://www.google.com/maps/dir/?api=1&destination=18.5018,73.8645" target="_blank" style="font-size:1.02rem;color:#1976d2;font-weight:600;text-decoration:underline;margin-bottom:0.3rem;">Location: Swargate Multispeciality Hospital, Pune</a>
+            <p style="font-size:0.95rem;color:#1976d2;font-weight:500;margin-top:0.2rem;">&copy; 2025 Hospital Dashboard.</p>
+        </div>
+    </footer>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Supplied Stock Plot button logic
+        document.getElementById('show-supplied-stock-plot').onclick = async function() {
+            // Show latest supplied stock without prompt
+            const res = await fetch(`/api/supplied_stock`);
+            const data = await res.json();
+            if (data.error) {
+                document.getElementById('plot-section').innerHTML = `<p>${data.error}</p>`;
+                return;
+            }
+            if (!data.length) {
+                document.getElementById('plot-section').innerHTML = '<p>No supplied stock found.';
+                return;
+            }
+            document.getElementById('plot-section').innerHTML = '<div style="display:flex;justify-content:center;align-items:center;width:100%;height:100%;"><canvas id="suppliedBarChart" width="700" height="340"></canvas></div>';
+            renderBarChart(data, 'item_name', 'quantity_sended', 'suppliedBarChart', 'Supplied Stock');
+            // Show supplier name and price in marquee if available
+            if (data[0].supplier_name && data[0].price) {
+                document.getElementById('suppliedPriceMarquee').style.display = 'block';
+                document.getElementById('suppliedMarqueeText').textContent = `Supplier: ${data[0].supplier_name} | Price: ₹${data[0].price}`;
+            } else {
+                document.getElementById('suppliedPriceMarquee').style.display = 'none';
+            }
+        };
+        // Fetch latest supplier bid for hospital dashboard
+        async function fetchLatestBid() {
+            try {
+                const res = await fetch('http://127.0.0.1:8000/get_lowest_bid');
+                const data = await res.json();
+                if (data.price !== null && data.name) {
+                    document.getElementById('hospitalPriceMarquee').style.display = 'block';
+                    document.getElementById('hospitalMarqueeText').textContent = `Latest Supplier: ${data.name} | Price: ₹${data.price}`;
+                } else {
+                    document.getElementById('hospitalPriceMarquee').style.display = 'none';
+                }
+            } catch (e) {
+                document.getElementById('hospitalPriceMarquee').style.display = 'none';
+            }
+        }
+        fetchLatestBid();
+        document.getElementById('llm-agent-btn').onclick = async function() {
+            const btn = document.getElementById('llm-agent-btn');
+            btn.disabled = true;
+            btn.textContent = 'Generating...';
+            const res = await fetch('/run_llm_agent', { method: 'POST' });
+            const data = await res.json();
+            btn.disabled = false;
+            btn.textContent = 'Generate Supplier Email (LLM Agent)';
+            if (data.success) {
+                alert('Done');
+            } else {
+                alert('Error: ' + (data.error || 'Could not generate email.'));
+            }
+        };
+        // Monitoring Agent button logic (moved)
+        document.getElementById('monitoring-btn').onclick = function() {
+            window.location.href = '/monitoring';
+        };
+        // Swargate Hospital coordinates
+        const swargateLat = 18.5018;
+        const swargateLng = 73.8645;
+        const map = L.map('map').setView([swargateLat, swargateLng], 15);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '© OpenStreetMap'
+        }).addTo(map);
+        L.marker([swargateLat, swargateLng]).addTo(map)
+            .bindPopup('Swargate Multispeciality Hospital').openPopup();
+        document.getElementById('directions-link').href = `https://www.google.com/maps/dir/?api=1&destination=${swargateLat},${swargateLng}`;
+        // Show footer only when scrolled to bottom
+        window.addEventListener('scroll', function() {
+            const footer = document.getElementById('footer-content');
+            if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight - 10) {
+                footer.style.display = 'flex';
+            } else {
+                footer.style.display = 'none';
+            }
+        });
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        document.getElementById('monitoring-btn').onclick = function() {
+            window.location.href = '/monitoring';
+        };
+        function renderBarChart(data, labelKey, valueKey, canvasId, chartLabel) {
+            const ctx = document.getElementById(canvasId).getContext('2d');
+            const chart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.map(d => d[labelKey]),
+                    datasets: [
+                        {
+                            label: chartLabel,
+                            data: data.map(d => d[valueKey]),
+                            backgroundColor: 'rgba(25, 118, 210, 0.7)',
+                            borderRadius: 12,
+                            borderSkipped: false,
+                            borderWidth: 2,
+                            borderColor: '#42a5f5',
+                        },
+                        {
+                            type: 'line',
+                            label: '',
+                            data: data.map(d => d[valueKey]),
+                            borderColor: '#1976d2',
+                            borderWidth: 2,
+                            fill: false,
+                            pointRadius: 0,
+                            pointHoverRadius: 0,
+                            borderDash: [6, 6],
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    animation: {duration: 1200},
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                borderDash: [4, 4],
+                                color: '#b3c6e0',
+                            },
+                            ticks: {
+                                font: { size: 14 },
+                                color: '#1976d2',
+                                stepSize: Math.ceil(Math.max(...data.map(d => d[valueKey])) / 6),
+                            },
+                            suggestedMax: Math.max(...data.map(d => d[valueKey])) * 1.2
+                        },
+                        x: {
+                            grid: {
+                                borderDash: [4, 4],
+                                color: '#e3eafc',
+                            },
+                            ticks: {
+                                font: { size: 13 },
+                                color: '#1976d2',
+                                maxRotation: 0,
+                                minRotation: 0,
+                                align: 'center',
+                            }
+                        }
+                    },
+                    plugins: {
+                        tooltip: {
+                            enabled: true,
+                            mode: 'index',
+                            intersect: false,
+                            backgroundColor: '#1976d2',
+                            titleColor: '#fff',
+                            bodyColor: '#fff',
+                            borderColor: '#42a5f5',
+                            borderWidth: 1,
+                            displayColors: false,
+                            caretSize: 8,
+                            padding: 12,
+                            animation: { duration: 0 },
+                        },
+                        datalabels: {
+                            display: false
+                        }
+                    },
+                    hover: {
+                        mode: 'nearest',
+                        intersect: true,
+                        animationDuration: 0
+                    }
+                },
+                plugins: []
+            });
+
+            // Animated value display above bars
+            let animationActive = false;
+            let animationTimeout;
+            const canvas = document.getElementById(canvasId);
+            canvas.addEventListener('mouseleave', () => {
+                if (animationActive) return;
+                animationActive = true;
+                let i = 0;
+                function showValue() {
+                    chart.options.plugins.datalabels = {
+                        display: ctx => ctx.dataIndex === i,
+                        color: '#1976d2',
+                        anchor: 'end',
+                        align: 'start',
+                        font: { weight: 'bold', size: 16 }
+                    };
+                    chart.update();
+                    i++;
+                    if (i < data.length) {
+                        animationTimeout = setTimeout(showValue, 900);
+                    } else {
+                        setTimeout(() => {
+                            chart.options.plugins.datalabels = { display: false };
+                            chart.update();
+                            animationActive = false;
+                        }, 1200);
+                    }
+                }
+                showValue();
+            });
+            canvas.addEventListener('mouseenter', () => {
+                if (animationTimeout) clearTimeout(animationTimeout);
+                chart.options.plugins.datalabels = { display: false };
+                chart.update();
+                animationActive = false;
+            });
+        }
+
+        document.getElementById('show-predicted-plots').onclick = async function() {
+            const month = prompt('Enter month number (e.g., 8 for August):');
+            const year = prompt('Enter year (e.g., 2025):');
+            if (!month || !year) return;
+            const res = await fetch(`/api/predicted_stock?month=${month}&year=${year}`);
+            const data = await res.json();
+            if (data.error) {
+                document.getElementById('plot-section').innerHTML = `<p>${data.error}</p>`;
+                return;
+            }
+            if (!data.length) {
+                document.getElementById('plot-section').innerHTML = '<p>No data found for selected month/year.</p>';
+                return;
+            }
+            document.getElementById('plot-section').innerHTML = '<div style="display:flex;justify-content:center;align-items:center;width:100%;height:100%;"><canvas id="predictedBarChart" width="700" height="340"></canvas></div>';
+            // Use item_name and predicted_quantity for the bar plot
+            renderBarChart(data, 'item_name', 'predicted_quantity', 'predictedBarChart', 'Predicted Stock');
+        };
+        document.getElementById('show-stock-plots').onclick = async function() {
+            const month = prompt('Enter month number (e.g., 8 for August):');
+            const year = prompt('Enter year (e.g., 2025):');
+            if (!month || !year) return;
+            const res = await fetch(`/api/hospital_stock?month=${month}&year=${year}`);
+            const data = await res.json();
+            if (data.error) {
+                document.getElementById('plot-section').innerHTML = `<p>${data.error}</p>`;
+                return;
+            }
+            if (!data.length) {
+                document.getElementById('plot-section').innerHTML = '<p>No data found for selected month/year.</p>';
+                return;
+            }
+            document.getElementById('plot-section').innerHTML = '<div style="display:flex;justify-content:center;align-items:center;width:100%;height:100%;"><canvas id="stockBarChart" width="700" height="340"></canvas></div>';
+            // Use item_name and quantity for the bar plot
+            renderBarChart(data, 'item_name', 'quantity', 'stockBarChart', 'Current Stock');
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+import pandas as pd
+from prophet import Prophet
+import joblib  # pip install joblib
+
+# ====== Step 1: Load and prepare data ======
+df = pd.read_csv("hospital_inventory_10_years.csv", parse_dates=['record_date'])
+df['record_month'] = df['record_date'].values.astype('datetime64[M]')
+
+monthly = (
+    df.groupby(['item_name', 'record_month'])['quantity_used']
+      .sum()
+      .reset_index()
+      .rename(columns={'record_month': 'ds', 'quantity_used': 'y'})
+)
+
+# Fill missing months with 0
+completed = []
+for item, g in monthly.groupby('item_name', sort=False):
+    g = g.sort_values('ds')
+    full_idx = pd.date_range(g['ds'].min(), g['ds'].max(), freq='MS')
+    g = g.set_index('ds').reindex(full_idx).fillna(0.0).rename_axis('ds').reset_index()
+    g['item_name'] = item
+    completed.append(g[['item_name', 'ds', 'y']])
+
+monthly_complete = pd.concat(completed, ignore_index=True)
+
+# ====== Step 2: Train Prophet models per item ======
+models = {}
+for item, g in monthly_complete.groupby('item_name', sort=False):
+    m = Prophet(
+        growth='linear',
+        yearly_seasonality=True,
+        weekly_seasonality=False,
+        daily_seasonality=False,
+        seasonality_mode='additive'
+    )
+    m.add_seasonality(name='monthly', period=12, fourier_order=5)
+    m.fit(g[['ds', 'y']])
+    models[item] = m
+
+# ====== Step 3: Save trained models ======
+joblib.dump(models, "hospital_inventory_models.joblib")
+print("✅ Models saved to hospital_inventory_models.joblib")

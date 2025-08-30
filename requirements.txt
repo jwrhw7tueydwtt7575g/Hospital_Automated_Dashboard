@@ -1,0 +1,9 @@
+pandas
+prophet
+joblib
+plotly
+pymongo
+python-dotenv
+flask
+mplcursors
+requests

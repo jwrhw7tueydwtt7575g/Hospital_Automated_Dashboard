@@ -1,0 +1,64 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pyc
+*.pdb
+*.egg-info/
+*.egg
+*.log
+
+# Jupyter Notebooks
+.ipynb_checkpoints/
+
+# VSCode
+.vscode/
+.settings/
+
+# Environments
+.env
+.env.*
+.venv/
+venv/
+ENV/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Uploads and data
+Supplier_Portal/uploads/
+*.xlsx
+*.csv
+
+# MongoDB dumps
+*.bson
+*.json
+
+# Misc
+*.swp
+*.bak
+*.tmp
+
+# Ignore node_modules if any frontend
+node_modules/
+
+# Ignore compiled C extensions
+*.so
+
+# Ignore test output
+htmlcov/
+.coverage
+.tox/
+
+# Ignore build artifacts
+dist/
+build/
+*.egg-info/
+
+# Ignore backup files
+*~
+
+# Ignore pip wheel
+*.whl

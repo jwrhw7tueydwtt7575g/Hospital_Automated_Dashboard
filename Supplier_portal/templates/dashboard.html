@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Supplier Portal Dashboard</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        body {
+            background: #f5f7fa;
+            font-family: 'Segoe UI', Arial, sans-serif;
+        }
+        .dashboard-container {
+            max-width: 700px;
+            margin: 2rem auto;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+            padding: 2rem 2.5rem;
+        }
+        h2 {
+            text-align: center;
+            color: #1976d2;
+            margin-bottom: 2rem;
+        }
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+        label {
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            display: block;
+        }
+        input[type="text"], input[type="number"], input[type="file"] {
+            width: 100%;
+            padding: 0.6rem;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+            font-size: 1rem;
+        }
+        .submit-btn {
+            width: 100%;
+            padding: 0.8rem;
+            background: linear-gradient(90deg,#1976d2 60%,#43a047 100%);
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 1rem;
+        }
+        .price-marquee {
+            background: #e3f2fd;
+            color: #1976d2;
+            font-weight: bold;
+            border-radius: 6px;
+            padding: 0.7rem 1rem;
+            margin: 2rem 0 1rem 0;
+            font-size: 1.1rem;
+            box-shadow: 0 1px 4px rgba(25,118,210,0.08);
+        }
+    </style>
+</head>
+<body>
+    <div style="width:100%;text-align:center;margin-top:1.5rem;">
+        <span id="timer" style="font-size:1.3rem;color:#e53935;font-weight:700;background:#fff3e0;padding:0.5rem 1.2rem;border-radius:8px;box-shadow:0 2px 8px rgba(229,57,53,0.08);">Time left: 01:00</span>
+    </div>
+    <div class="dashboard-container">
+        <h2>Supplier Portal Dashboard</h2>
+        <form id="supplierForm" enctype="multipart/form-data">
+            <div class="form-group">
+                <label for="supplierName">Name of Supplier:</label>
+                <input type="text" id="supplierName" name="supplierName" required>
+            </div>
+            <div class="form-group">
+                <label for="price">Price (Bid):</label>
+                <input type="number" id="price" name="price" min="1" step="0.01" required>
+            </div>
+            <div class="form-group">
+                <label for="location">Supplier Location Address:</label>
+                <input type="text" id="location" name="location" required>
+                <small id="locationHelp" style="color:#1976d2;font-size:0.95rem;display:block;margin-top:0.2rem;">Enter full address (e.g., Ramwadi, Pune, Maharashtra, India)</small>
+            </div>
+            <div class="form-group">
+                <label for="dataset">Upload Dataset (CSV):</label>
+                <input type="file" id="dataset" name="dataset" accept=".csv" required>
+            </div>
+            <button type="submit" class="submit-btn">Submit Bid</button>
+        </form>
+        <div class="price-marquee" id="priceMarquee" style="display:none;">
+            <marquee behavior="scroll" direction="left" id="marqueeText"></marquee>
+        </div>
+        <div id="mapSection" style="display:none; text-align:center; margin-top:1.5rem;">
+            <button id="showMapBtn" class="submit-btn" style="width:auto; padding:0.5rem 1.5rem;">Show Path to Swarget Hospital</button>
+            <!-- Google Maps live tracking will be used instead of embedded map -->
+        </div>
+    </div>
+    <script>
+        // Countdown timer logic
+    let timeLeft = 60;
+        const timerSpan = document.getElementById('timer');
+        function updateTimer() {
+            const min = String(Math.floor(timeLeft / 60)).padStart(2, '0');
+            const sec = String(timeLeft % 60).padStart(2, '0');
+            timerSpan.textContent = `Time left: ${min}:${sec}`;
+            if (timeLeft > 0) {
+                timeLeft--;
+                setTimeout(updateTimer, 1000);
+            } else {
+                timerSpan.textContent = 'Portal closed';
+                document.getElementById('supplierForm').querySelectorAll('input,button').forEach(el => el.disabled = true);
+                // Trigger capture agent to save file in MongoDB
+                fetch('/run_capture_agent', { method: 'POST' })
+                    .then(res => res.json())
+                    .then(data => {
+                        let supplierLoc = document.getElementById('location').value;
+                        let hospitalLoc = 'Swargate, Pune, Maharashtra, India';
+                        if (data.success) {
+                            let gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(hospitalLoc)}&destination=${encodeURIComponent(supplierLoc)}`;
+                            alert('File saved to database!\n\nView route: ' + gmapsUrl);
+                            window.open(gmapsUrl, '_blank');
+                        } else {
+                            alert('Error saving file: ' + (data.error || 'Unknown error'));
+                        }
+                    });
+            }
+        }
+        updateTimer();
+        document.getElementById('supplierForm').onsubmit = async function(e) {
+            e.preventDefault();
+            const formData = new FormData(document.getElementById('supplierForm'));
+            const res = await fetch('/submit_bid', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await res.json();
+            if (data.success) {
+                document.getElementById('priceMarquee').style.display = 'block';
+                document.getElementById('marqueeText').textContent = `Current Price Bid: ₹${data.price} by ${data.name}`;
+                alert('Your bid is now the lowest and has been updated!');
+                document.getElementById('mapSection').style.display = 'block';
+                window.supplierLocation = document.getElementById('location').value;
+            } else {
+                document.getElementById('priceMarquee').style.display = 'block';
+                document.getElementById('marqueeText').textContent = `Current Price Bid: ₹${data.price} by ${data.name}`;
+                alert('Your bid is not lower than the current lowest price. Please try again.');
+                document.getElementById('mapSection').style.display = 'none';
+            }
+        };
+        // On page load, fetch and show the lowest bid if exists
+        window.onload = async function() {
+            const res = await fetch('/get_lowest_bid');
+            const data = await res.json();
+            if (data.price !== null) {
+                document.getElementById('priceMarquee').style.display = 'block';
+                document.getElementById('marqueeText').textContent = `Current Price Bid: ₹${data.price} by ${data.name}`;
+                document.getElementById('mapSection').style.display = 'block';
+                window.supplierLocation = data.location || '';
+            }
+        };
+        // Map logic
+        document.getElementById('showMapBtn').onclick = async function() {
+            const supplierLoc = window.supplierLocation;
+            const hospitalLoc = 'Swargate, Pune, Maharashtra, India';
+            // Open Google Maps directions in a new tab
+            const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(supplierLoc)}&destination=${encodeURIComponent(hospitalLoc)}`;
+            window.open(gmapsUrl, '_blank');
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Monitoring Agent</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        .monitoring-form {
+            max-width: 400px;
+            margin: 2rem auto;
+            padding: 2rem;
+            background: #fff;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .monitoring-form label {
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+        .monitoring-form input {
+            width: 100%;
+            padding: 0.5rem;
+            margin-bottom: 1rem;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+        .monitoring-form button {
+            width: 100%;
+            padding: 0.7rem;
+            background: linear-gradient(90deg,#e53935 60%,#ffb300 100%);
+            color: #fff;
+            border: none;
+            border-radius: 5px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        #monitoring-plot {
+            margin: 2rem auto;
+            max-width: 700px;
+            background: #fff;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            padding: 2rem;
+        }
+    </style>
+</head>
+<body>
+    <h2 style="text-align:center;margin-top:2rem;">Monitoring Agent: Stock Comparison</h2>
+    <form class="monitoring-form" id="monitoringForm">
+        <label for="month1">Current Stock Month:</label>
+        <input type="number" id="month1" name="month1" min="1" max="12" required>
+        <label for="year1">Current Stock Year:</label>
+    <input type="number" id="year1" name="year1" required>
+        <label for="month2">Predicted Stock Month:</label>
+        <input type="number" id="month2" name="month2" min="1" max="12" required>
+        <label for="year2">Predicted Stock Year:</label>
+    <input type="number" id="year2" name="year2" required>
+        <button type="submit">Compare & Visualize</button>
+    </form>
+    <div id="monitoring-plot" style="display:none;">
+    <img id="monitoringGraphImg" src="" alt="Monitoring Agent Graph" style="display:none;width:100%;max-width:900px;margin:auto;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,0.08);">
+    <div id="noDataMsg" style="display:none;text-align:center;color:#e53935;font-weight:600;margin-top:1rem;">No data available for selected months/years.</div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        document.getElementById('monitoringForm').onsubmit = async function(e) {
+            e.preventDefault();
+            document.getElementById('noDataMsg').style.display = 'none';
+            document.getElementById('monitoringGraphImg').style.display = 'none';
+            const month1 = document.getElementById('month1').value;
+            const year1 = document.getElementById('year1').value;
+            const month2 = document.getElementById('month2').value;
+            const year2 = document.getElementById('year2').value;
+            const res = await fetch('/api/monitoring_graph', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ month1, year1, month2, year2 })
+            });
+            const data = await res.json();
+            document.getElementById('monitoring-plot').style.display = 'block';
+            if (data.success && data.img) {
+                document.getElementById('monitoringGraphImg').src = data.img;
+                document.getElementById('monitoringGraphImg').style.display = 'block';
+            } else {
+                document.getElementById('noDataMsg').style.display = 'block';
+            }
+        };
+    </script>
+</body>
+</html>

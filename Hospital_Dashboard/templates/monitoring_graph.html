@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Monitoring Agent Graph</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        .graph-container {
+            max-width: 900px;
+            margin: 2rem auto;
+            background: #fff;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            padding: 2rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="graph-container">
+        <h3 style="text-align:center;">Current vs Predicted Stock Comparison</h3>
+        <canvas id="comparisonChart" width="900" height="400"></canvas>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+    const result = JSON.parse('{{ result|tojson|safe }}');
+        const ctx = document.getElementById('comparisonChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: result.items,
+                datasets: [
+                    {
+                        label: 'Current Stock',
+                        data: result.current,
+                        backgroundColor: result.colors,
+                        borderRadius: 6,
+                        borderWidth: 2,
+                        borderColor: '#222',
+                    },
+                    {
+                        label: 'Predicted Stock',
+                        data: result.predicted,
+                        type: 'line',
+                        borderColor: '#ffb300',
+                        borderWidth: 3,
+                        pointBackgroundColor: '#ffb300',
+                        pointRadius: 5,
+                        fill: false,
+                        borderDash: [8, 6],
+                        backgroundColor: 'rgba(255, 193, 7, 0.2)',
+                        tension: 0.3
+                    }
+                ]
+            },
+            options: {
+                responsive: false,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'top' },
+                    title: {
+                        display: true,
+                        text: 'Current vs Predicted Stock Comparison'
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                if (context.dataset.label === 'Current Stock') {
+                                    return `${context.dataset.label}: ${context.parsed.y}`;
+                                } else if (context.dataset.label === 'Predicted Stock') {
+                                    return `${context.dataset.label}: ${context.parsed.y}`;
+                                }
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: { title: { display: true, text: 'Item Name' } },
+                    y: { title: { display: true, text: 'Quantity' } }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
